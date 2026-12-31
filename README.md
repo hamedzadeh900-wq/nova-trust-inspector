@@ -2,7 +2,7 @@
 
 Static checker for MCP tool lists (`tools/list` output) and `mcpServers` configs.
 Pure Python, no dependencies. It never runs the inspected server.
-Reports are currently in Persian.
+Reports are in Persian; add `--lang en` for English.
 
     python -m unittest discover -s tests -t .
     python -m trust_layer inspect examples/tools.json -o report.md

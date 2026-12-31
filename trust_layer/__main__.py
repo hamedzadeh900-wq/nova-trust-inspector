@@ -1,3 +1,4 @@
+from .en import to_english
 import argparse
 import hashlib
 import sys
@@ -11,6 +12,7 @@ def main():
     ap.add_argument("file", nargs="?")
     ap.add_argument("-o", "--output")
     ap.add_argument("--registry", default="registry.json")
+    ap.add_argument("--lang", choices=["fa", "en"], default="fa")
     args = ap.parse_args()
     try:
         if args.action == "list":
@@ -22,6 +24,8 @@ def main():
         data = inspector.load(args.file)
         findings, assessed = inspector.inspect(data)
         report = reports.render(args.file, findings, assessed)
+        if args.lang == "en":
+            report = to_english(report)
         if args.output:
             with open(args.output, "w", encoding="utf-8") as fh:
                 fh.write(report)
