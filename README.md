@@ -14,6 +14,14 @@ NOVA Trust Inspector reviews JSON data and produces a risk report. It does **not
 
 Reports are available in Persian (default) and English (`--lang en`).
 
+## Sample report
+
+See [the English sample report](docs/demo-output.md).
+
+This report uses synthetic example data to demonstrate static findings.
+The inspected server and tools were not executed.
+
+
 ## What it does not do
 
 - It does not execute tools, launch servers, or connect to inspected services.
