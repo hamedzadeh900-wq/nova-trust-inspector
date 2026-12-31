@@ -2,3 +2,6 @@ __pycache__/
 registry.json
 real*.json
 *report*.md
+
+# Local development backups
+backups/

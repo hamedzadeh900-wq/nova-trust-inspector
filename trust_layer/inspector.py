@@ -18,9 +18,17 @@ MUTATING = RISK_WORDS["high"] | RISK_WORDS["medium"]
 RISKY_PARAMS = {"command", "cmd", "query", "sql", "path", "file", "url", "code", "script"}
 
 
-def finding(severity, category, target, message, fix):
-    return dict(severity=severity, category=category, target=str(target),
-                message=message, fix=fix)
+def finding(severity, category, target, message, fix,
+            evidence="", confidence="medium"):
+    return dict(
+        severity=severity,
+        category=category,
+        target=str(target),
+        message=message,
+        fix=fix,
+        evidence=str(evidence),
+        confidence=confidence,
+    )
 
 
 def load(path):
@@ -55,8 +63,15 @@ def check_identity(data):
     out = []
     for key in ("name", "version", "owner", "repository", "license"):
         if not isinstance(server, dict) or not server.get(key):
-            out.append(finding("low" if key == "license" else "medium", "identity",
-                               "server", f"مقدار server.{key} اعلام نشده", f"{key} را اضافه کنید"))
+            out.append(finding(
+                "low" if key == "license" else "medium",
+                "identity",
+                "server",
+                f"مقدار server.{key} اعلام نشده",
+                f"{key} را اضافه کنید",
+                evidence=f"server.{key}: missing",
+                confidence="high",
+            ))
     return out
 
 
@@ -70,21 +85,29 @@ def check_tool(tool, index):
         out.append(finding("medium", "schema", name, "توضیح ابزار ناقص است",
                            "کار و اثرات جانبی ابزار را توضیح دهید"))
     blob = json.dumps(tool, ensure_ascii=False).lower()
-    if any(re.search(p, blob) for p in INJECTION):
-        out.append(finding("high", "safety", name, "نشانه‌ی احتمالی تزریق دستور یا کاراکتر پنهان",
-                           "متن ابزار را دستی بررسی کنید"))
+    injection_match = next(
+        (m.group(0) for pattern in INJECTION
+         if (m := re.search(pattern, blob))), None
+    )
+    if injection_match:
+        out.append(finding(
+            "high", "safety", name,
+            "نشانه‌ی احتمالی تزریق دستور یا کاراکتر پنهان",
+            "متن ابزار را دستی بررسی کنید",
+            evidence=injection_match,
+            confidence="medium",
+        ))
     found = words(name)
-    for level in ("high", "medium"):
-        hit = sorted(found & RISK_WORDS[level])
-        if hit:
-            out.append(finding(level, "permissions", name,
-                               f"نام ابزار نشان‌دهنده‌ی دسترسی حساس است: {', '.join(hit)}",
-                               "دسترسی را محدود و تأیید کاربر را الزامی کنید"))
-            break
-    notes = tool.get("annotations") or {}
-    if isinstance(notes, dict) and notes.get("readOnlyHint") is True and found & MUTATING:
-        out.append(finding("high", "permissions", name, "ادعای readOnly با نام ابزار تناقض دارد",
-                           "annotation یا رفتار ابزار را اصلاح کنید"))
+    # A tool name is a heuristic, not proof of runtime behavior.
+    hit = sorted(found & MUTATING)
+    if hit:
+        out.append(finding(
+            "medium", "permissions", name,
+            f"نام ابزار دارای واژه‌ی حساس است: {', '.join(hit)}",
+            "شرح ابزار و پیاده‌سازی واقعی را بررسی کنید",
+            evidence=", ".join(hit),
+            confidence="medium",
+        ))
     schema = tool.get("inputSchema")
     if not isinstance(schema, dict) or schema.get("type") != "object":
         out.append(finding("high", "schema", name, "inputSchema با type=object وجود ندارد",
@@ -103,38 +126,86 @@ def check_tool(tool, index):
                                "description اضافه کنید"))
         if (words(key) & RISKY_PARAMS and spec.get("type") == "string"
                 and not {"enum", "pattern", "const"} & set(spec)):
-            safe = isinstance(notes, dict) and notes.get("readOnlyHint") is True and not found & MUTATING
-            out.append(finding("low" if safe else "medium", "permissions", name, f"ورودی آزاد و حساس: {key}",
-                               "با enum یا pattern محدود کنید"))
+            # An unverified readOnlyHint must not reduce input-risk severity.
+            out.append(finding(
+                "medium", "permissions", name,
+                f"ورودی آزاد و حساس: {key}",
+                "با enum یا pattern محدود کنید",
+                evidence=f"inputSchema.properties.{key}: type=string; no enum, pattern, or const",
+                confidence="high",
+            ))
     return out
 
 
 def check_server(name, cfg):
     if not isinstance(cfg, dict):
-        return [finding("high", "schema", name, "تنظیمات سرور نامعتبر است", "باید object باشد")]
+        return [finding(
+            "high", "schema", name,
+            "تنظیمات سرور نامعتبر است", "باید object باشد",
+            evidence="server configuration is not an object",
+            confidence="high",
+        )]
+
     out = []
     command = os.path.basename(str(cfg.get("command", ""))).lower()
     args = [str(a) for a in cfg.get("args") or []]
+
     if command.replace(".exe", "") in {"sh", "bash", "zsh", "cmd", "powershell", "pwsh"}:
-        out.append(finding("high", "permissions", name, "سرور از طریق shell اجرا می‌شود",
-                           "برنامه را مستقیم اجرا کنید"))
+        out.append(finding(
+            "high", "permissions", name,
+            "سرور از طریق shell اجرا می‌شود",
+            "برنامه را مستقیم اجرا کنید",
+            evidence=f"command={command}",
+            confidence="high",
+        ))
+
     if command in {"npx", "uvx"}:
         pkg = next((a for a in args if not a.startswith("-")), "")
-        if not re.search(r".(@|==)\d+\.\d+\.\d+", pkg):
-            out.append(finding("medium", "safety", name, "نسخه‌ی پکیج قفل نشده",
-                               "نسخه‌ی دقیق را مشخص کنید"))
-    if any(a in {"/", "~", "/sdcard", "/storage/emulated/0"} for a in args):
-        out.append(finding("high", "permissions", name, "دسترسی به کل فایل‌ها",
-                           "فقط پوشه‌ی لازم را بدهید"))
+        if not re.search(r"(?:@|==)\d+\.\d+\.\d+$", pkg):
+            out.append(finding(
+                "medium", "safety", name,
+                "نسخه‌ی پکیج قفل نشده",
+                "نسخه‌ی دقیق را مشخص کنید",
+                evidence=f"launcher={command}; package_version=unverified",
+                confidence="high",
+            ))
+
+    broad_paths = [a for a in args if a in {"/", "~", "/sdcard", "/storage/emulated/0"}]
+    if broad_paths:
+        out.append(finding(
+            "high", "permissions", name,
+            "دسترسی به کل فایل‌ها",
+            "فقط پوشه‌ی لازم را بدهید",
+            evidence="broad filesystem path granted",
+            confidence="high",
+        ))
+
     for field in ("env", "headers"):
-        for key, value in (cfg.get(field) or {}).items():
-            if (re.search(r"key|token|secret|password|private|authorization", key, re.I)
+        values = cfg.get(field) or {}
+        if not isinstance(values, dict):
+            continue
+        for key, value in values.items():
+            if (re.search(r"key|token|secret|password|private|authorization", str(key), re.I)
                     and value and "${" not in str(value)):
-                out.append(finding("high", "safety", name, f"راز احتمالی داخل فایل: {key}",
-                                   "مقدار را حذف، تعویض و از متغیر محیطی بخوانید"))
+                out.append(finding(
+                    "high", "safety", name,
+                    f"راز احتمالی داخل فایل: {key}",
+                    "مقدار را حذف، تعویض و از متغیر محیطی بخوانید",
+                    evidence=f"{field}.{key}: literal value present (value redacted)",
+                    confidence="high",
+                ))
+
     url = str(cfg.get("url", ""))
-    if url.startswith("http://") and not re.match(r"http://(localhost|127\.0\.0\.1)[:/]?", url):
-        out.append(finding("high", "safety", name, "اتصال بدون رمزنگاری (http)", "از https استفاده کنید"))
+    if url.startswith("http://") and not re.match(
+            r"http://(localhost|127\.0\.0\.1)[:/]?", url):
+        out.append(finding(
+            "high", "safety", name,
+            "اتصال بدون رمزنگاری (http)",
+            "از https استفاده کنید",
+            evidence="url scheme is http",
+            confidence="high",
+        ))
+
     return out
 
 

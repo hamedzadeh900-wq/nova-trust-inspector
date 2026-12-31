@@ -33,9 +33,13 @@ def render(source, findings, assessed):
     lines += ["", f"## یافته‌ها ({len(findings)})", ""]
     groups = {}
     for f in sorted(findings, key=lambda f: -PENALTY[f["severity"]]):
-        key = (f["severity"], f["message"], f["fix"])
+        key = (f["severity"], f["message"], f["fix"], f.get("evidence", ""), f.get("confidence", "medium"))
         groups.setdefault(key, []).append(clean(f["target"]))
-    for (severity, message, fix), targets in groups.items():
-        lines.append(f"- [{severity.upper()}] {', '.join(targets)}: "
-                     f"{clean(message)}. راه‌حل: {clean(fix)}")
+    for (severity, message, fix, evidence, confidence), targets in groups.items():
+        lines.append(
+            f"- [{severity.upper()}] {', '.join(targets)}: "
+            f"{clean(message)}. Fix: {clean(fix)}. "
+            f"Evidence: {clean(evidence or 'not specified')}. "
+            f"Confidence: {clean(confidence)}"
+        )
     return "\n".join(lines) + "\n"
