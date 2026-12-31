@@ -9,6 +9,8 @@ name متنی اضافه کنید|add a string name
 کار و اثرات جانبی ابزار را توضیح دهید|describe the tool and its side effects
 نشانه‌ی احتمالی تزریق دستور یا کاراکتر پنهان|possible prompt injection or hidden character
 متن ابزار را دستی بررسی کنید|review the tool text by hand
+نام ابزار دارای واژه‌ی حساس است: (.+?)|tool name contains sensitive term: \1
+شرح ابزار و پیاده‌سازی واقعی را بررسی کنید|review the tool description and actual implementation
 نام ابزار نشان‌دهنده‌ی دسترسی حساس است|tool name suggests sensitive access
 دسترسی را محدود و تأیید کاربر را الزامی کنید|limit access and require user approval
 ادعای readOnly با نام ابزار تناقض دارد|readOnly claim contradicts the tool name
