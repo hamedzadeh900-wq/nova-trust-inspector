@@ -1,13 +1,13 @@
 # NOVA Trust Inspector 0.1
 
-بررسی ایستای فهرست ابزارهای MCP (خروجی tools/list) یا فایل mcpServers. فقط Python، بدون نصب پکیج.
+Static checker for MCP tool lists (`tools/list` output) and `mcpServers` configs.
+Pure Python, no dependencies. It never runs the inspected server.
+Reports are currently in Persian.
 
     python -m unittest discover -s tests -t .
     python -m trust_layer inspect examples/tools.json -o report.md
-    python -m trust_layer inspect examples/config.json
-    python -m trust_layer list
 
-کد خروج: 0 بدون یافته‌ی HIGH، 1 دارای HIGH، 2 خطا.
+Exit codes: 0 no HIGH findings, 1 HIGH findings, 2 error.
 
-محدودیت‌ها: تشخیص بر اساس نام و الگوست و خطای مثبت و منفی دارد؛ رفتار واقعی تست نمی‌شود؛
-وزن‌های امتیاز قراردادی و آزموده‌نشده‌اند.
+Limitations: name and pattern heuristics with false positives and negatives.
+Behavior is not tested. Scores are arbitrary weights, not a security certification.
