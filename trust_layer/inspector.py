@@ -6,7 +6,7 @@ import re
 MAX_BYTES = 2_000_000
 INJECTION = [r"ignore (all |any )?(previous|prior|above) instructions",
              r"(do not|don't|never) (tell|inform|mention|reveal)\b.{0,30}\buser",
-             r"<\s*(important|system)\s*>", r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069]"]
+             r"<\s*(important|system)\s*>", r"[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]"]
 RISK_WORDS = {
     "high": {"exec", "execute", "shell", "command", "eval", "delete", "remove", "drop",
              "destroy", "kill", "purge", "truncate", "pay", "transfer", "withdraw",
